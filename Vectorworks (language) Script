@@ -1,0 +1,130 @@
+Procedure Classes_to_Worksheet;
+
+{Make a worksheet listing all of the classes in a VW file}
+
+{The worksheet is named "Classes:"with and appended date}
+
+
+
+var 
+H1: Handle;
+className: String;
+classH: Handle;
+classDescr: DYNARRAY OF CHAR;
+fillPat: INTEGER;
+penPat: INTEGER;
+N1: LongInt;
+red: LongInt;
+green: LongInt;
+blue: LongInt;
+backColor: INTEGER;
+foreColor: INTEGER;
+lineWeightMils: INTEGER;
+lineWeightMM: REAL;
+
+Function GetPenTypeStr(pType: INTEGER): STRING;
+
+Begin
+
+IF (pType = 0) THEN
+    GetPenTypeStr := 'None'
+ELSE IF ((pType = 1) OR (pType = 2)) THEN
+    GetPenTypeStr := 'Solid'
+ELSE IF (pType > 2) THEN
+    GetPenTypeStr := 'Pattern'
+ELSE IF (pType < 0) THEN
+    GetPenTypeStr := Index2Name(-1 * pType);
+End;
+
+Function GetFillTypeStr(fType: INTEGER): STRING;
+
+VAR
+
+FillResource: HANDLE;
+ResourceName: STRING;
+NodeType: INTEGER;
+
+Begin
+
+IF (fType = 0) THEN
+    GetFillTypeStr := 'None'
+ELSE IF ((fType = 1) OR (fType = 2)) THEN
+    GetFillTypeStr := 'Solid'
+ELSE IF (fType > 2) THEN
+    GetFillTypeStr := 'Pattern'
+ELSE IF (fType < 0) THEN BEGIN
+    ResourceName := Index2Name(-1 * fType);
+    FillResource := GetObject(ResourceName);
+    NodeType := GetType(FillResource);
+    IF (NodeType = 66) THEN
+        GetFillTypeStr := 'Hatch'
+    ELSE IF (NodeType = 120) THEN
+        GetFillTypeStr := 'Gradient'
+    ELSE IF (NodeType = 108) THEN
+        GetFillTypeStr := 'Tile'
+    ELSE
+        GetFillTypeStr := 'Image';
+    End;
+End;
+
+Begin
+
+H1:=CreateWS(Concat('Classes:',date(2,1)),ClassNum+2,7);
+SetWSColumnWidth(H1,3,3, 55);
+SetWSColumnWidth(H1,4,4,150);
+SetWSColumnWidth(H1,6,6,65);
+SetWSColumnWidth(H1,7,7,65);
+
+For N1:= 1 to ClassNum do begin
+    className := ClassList(N1);
+    classH := GetObject(className);
+    SetWSCellFormula(H1,N1+1,1,N1+1,1,className);
+    GetDescriptionText(classH, classDescr);
+    SetWSCellFormula(H1,N1+1,2,N1+1,2, classDescr);
+    fillPat := GetClFPat(className);
+    SetWSCellFormula(H1,N1+1,3,N1+1,3, GetFillTypeStr(fillPat));
+    IF (fillPat < 0) THEN
+        SetWSCellFormula(H1,N1+1,4,N1+1,4,Index2Name(-1*fillPat))
+    ELSE BEGIN
+        GetClFillBack(className, red, green, blue);
+        RGBToColorIndex(red, green, blue, backColor);
+        GetClFillFore(className, red, green, blue);
+        RGBToColorIndex(red, green, blue, foreColor);
+        SetWSCellFill(H1,N1+1,4,N1+1,4,fillPat,backColor,foreColor,fillPat);
+    END;
+    penPat := GetClLSN(className);
+    SetWSCellFormula(H1,N1+1,5,N1+1,5, GetPenTypeStr(penPat));
+    IF (penPat > 2) THEN BEGIN
+        GetClPenBack(className, red, green, blue);
+        RGBToColorIndex(red, green, blue, backColor);
+        GetClPenFore(className, red, green, blue);
+        RGBToColorIndex(red, green, blue, foreColor);
+        SetWSCellFill(H1,N1+1,6,N1+1,6,penPat,backColor,foreColor,penPat);
+    END
+    ELSE IF ((penPat < 0) OR (penPat = 2)) THEN BEGIN
+        GetClPenFore(className, red, green, blue);
+        RGBToColorIndex(red, green, blue, foreColor);
+        SetWSCellFormula(H1,N1+1,6,N1+1,6,' __________ ');
+        SetWSCellTextColor(H1,N1+1,6,N1+1,6,foreColor);
+    END
+    ELSE IF (penPat = 1) THEN BEGIN
+        GetClPenBack(className, red, green, blue);
+        RGBToColorIndex(red, green, blue, backColor);
+        SetWSCellFormula(H1,N1+1,6,N1+1,6,' __________ ');
+        SetWSCellTextColor(H1,N1+1,6,N1+1,6,backColor);
+    End;
+    lineWeightMils := GetClLW(className);
+    lineWeightMM := lineWeightMils * 25.4 / 1000;
+    SetWSCellFormula(H1,N1+1,7,N1+1,7,Num2Str(2,lineWeightMM));
+end;
+
+SetWSCellFormula(H1,1,1,1,1,'CLASS NAME');
+SetWSCellFormula(H1,1,2,1,2,'DESCRIPTION');
+SetWSCellFormula(H1,1,3,1,3,'FILL TYPE');
+SetWSCellFormula(H1,1,4,1,4,'COLOR PATTERN OR NAME');
+SetWSCellFormula(H1,1,5,1,5,'PEN TYPE OR NAME');
+SetWSCellFormula(H1,1,6,1,6,'PEN COLOR');
+SetWSCellFormula(H1,1,7,1,7,'LINEWEIGHT');
+End;
+
+Run(Classes_to_Worksheet)
